@@ -1,0 +1,51 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Ajouter une télécommande RF",
+        "description": "Saisissez le code de télécommande donné par RF Studio (LT-....). Chaque canal coché devient un volet.",
+        "data": {
+          "name": "Nom de la télécommande",
+          "remote_code": "Code de la télécommande",
+          "transmitter": "Émetteur ESPHome",
+          "channels": "Canaux"
+        },
+        "data_description": {
+          "remote_code": "Dans RF Studio : LoraTap code generator > Copy remote code.",
+          "transmitter": "Nœud ESPHome qui déclare l'action rf_send."
+        }
+      }
+    },
+    "error": {
+      "invalid_code": "Code invalide (28 chiffres hexadécimaux après LT-, contrôle compris).",
+      "no_channel": "Cochez au moins un canal."
+    },
+    "abort": {
+      "no_transmitter": "Aucun nœud ESPHome avec l'action rf_send. Ajoutez l'action rf_send au YAML du nœud (voir README), installez-le, puis réessayez.",
+      "already_configured": "Cette télécommande est déjà configurée."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Réglages de la télécommande",
+        "description": "Code de la télécommande : {code}",
+        "data": {
+          "transmitter": "Émetteur ESPHome",
+          "channels": "Canaux",
+          "repeats": "Appuis par commande"
+        }
+      }
+    },
+    "error": {
+      "no_channel": "Cochez au moins un canal."
+    }
+  },
+  "entity": {
+    "cover": {
+      "channel": {
+        "name": "Volet {channel}"
+      }
+    }
+  }
+}
