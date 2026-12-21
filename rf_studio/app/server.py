@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 import os
+import signal
+import sys
 import tempfile
 import threading
 import time
@@ -155,6 +157,9 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    # The server runs as PID 1 in the container, where SIGTERM is ignored by default:
+    # without this, stopping the add-on waits for the timeout and ends in an error state.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     threading.Thread(target=probe, daemon=True).start()
     print(f"RF Studio add-on listening on port {PORT} (rtl_433: {RTL or 'not found'})", flush=True)
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
