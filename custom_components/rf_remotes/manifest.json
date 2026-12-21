@@ -1,0 +1,14 @@
+{
+  "domain": "rf_remotes",
+  "name": "RF Remotes",
+  "after_dependencies": ["esphome"],
+  "codeowners": ["@ramoffsil"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/ramoffsil/rf-remotes",
+  "integration_type": "device",
+  "iot_class": "assumed_state",
+  "issue_tracker": "https://github.com/ramoffsil/rf-remotes/issues",
+  "requirements": [],
+  "version": "1.0.0"
+}
