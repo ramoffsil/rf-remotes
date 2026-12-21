@@ -1,5 +1,5 @@
 name: RF Studio
-version: "1.0.0"
+version: "1.0.1"
 slug: rf_studio
 description: Find the code of a LoraTap RF remote with an RTL-SDR dongle and add it to the RF Remotes integration
 url: https://github.com/ramoffsil/rf-remotes/tree/main/rf_studio
