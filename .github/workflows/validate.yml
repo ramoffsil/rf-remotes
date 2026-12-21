@@ -1,0 +1,45 @@
+name: Validate
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  hassfest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: home-assistant/actions/hassfest@master
+
+  hacs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: hacs/action@main
+        with:
+          category: integration
+          ignore: brands
+
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile
+        run: python -m compileall -q custom_components rf_studio/app pc components
+      - name: Remote code round trip
+        run: |
+          cd custom_components/rf_remotes
+          python - <<'EOF'
+          import loratap as L
+          c = "LT-A218-8432-21FC-3E56-7CCF-A20E-7EA0"
+          assert L.remote_code(L.block_from_code(c)) == c
+          try:
+              L.block_from_code(c[:-1] + "1")
+              raise SystemExit("a mistyped code was accepted")
+          except ValueError:
+              pass
+          print("ok")
+          EOF
