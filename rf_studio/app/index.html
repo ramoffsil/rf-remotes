@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RF Studio</title>
+<style>
+  :root { --bg:#fafafa; --card:#fff; --text:#212121; --muted:#6b6b6b; --line:#e0e0e0;
+          --accent:#03a9f4; --ok:#2e7d32; --err:#c62828; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#111; --card:#1c1c1c; --text:#e1e1e1; --muted:#9b9b9b; --line:#333; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background:var(--bg); color:var(--text); }
+  main { max-width: 820px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 22px; font-weight: 500; margin: 8px 0 16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
+  .card h2 { font-size: 16px; font-weight: 600; margin: 0 0 12px; }
+  .row { display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; }
+  label { color: var(--muted); font-size: 13px; }
+  input, select { font: inherit; color: var(--text); background: var(--bg); border:1px solid var(--line);
+                  border-radius:8px; padding:7px 9px; }
+  input.code { font-family: ui-monospace, Consolas, monospace; font-size: 16px; width: 100%; max-width: 440px; }
+  button { font: inherit; border:0; border-radius:8px; padding:8px 16px; cursor:pointer;
+           background: var(--accent); color:#fff; font-weight:500; }
+  button.flat { background: transparent; color: var(--accent); padding: 8px 10px; }
+  button:disabled { opacity: .5; cursor: default; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .ok { color: var(--ok); } .err { color: var(--err); }
+  .pill { display:inline-block; padding:2px 10px; border-radius:20px; font-size:13px; font-weight:500; }
+  .pill.ok { background: rgba(46,125,50,.12); } .pill.err { background: rgba(198,40,40,.12); }
+  progress { width:100%; height:8px; margin-top:12px; }
+  table { width:100%; border-collapse: collapse; margin-top: 8px; }
+  td, th { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); font-size:14px; }
+  th { color: var(--muted); font-weight: 500; font-size: 13px; }
+  td.code { font-family: ui-monospace, Consolas, monospace; }
+  .chans label { color: var(--text); font-size: 15px; margin-right: 10px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>RF Studio</h1>
+
+  <section class="card">
+    <h2>1. Listen to the remote</h2>
+    <p class="row"><span id="sdr" class="pill">Checking the dongle…</span>
+      <button class="flat" id="reprobe">Check again</button></p>
+    <div class="row">
+      <div><label for="freq">Frequency (MHz)</label><br>
+        <input id="freq" list="presets" value="868.36" size="10"><datalist id="presets"></datalist></div>
+      <div><label for="secs">Seconds</label><br><input id="secs" type="number" min="3" max="60" value="8" style="width:80px"></div>
+      <div><label for="gain">Gain</label><br>
+        <select id="gain"><option value="0">auto</option><option>10</option><option selected>20</option><option>30</option><option>40</option></select></div>
+      <div><br><button id="rec">● Record</button></div>
+    </div>
+    <p id="jobmsg" class="muted">No RTL-SDR dongle on Home Assistant? Skip to step 2 and type the code given by the RF Studio software on your PC.</p>
+    <progress id="prog" max="1" value="0" hidden></progress>
+    <table id="found" hidden>
+      <thead><tr><th>Remote code</th><th>Keys heard</th><th>Frequency</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>2. Remote code</h2>
+    <input id="code" class="code" placeholder="LT-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx" autocomplete="off" spellcheck="false">
+    <p id="codemsg" class="muted">Found above, or typed by hand.</p>
+  </section>
+
+  <section class="card">
+    <h2>3. Add to Home Assistant</h2>
+    <div class="row">
+      <div><label for="name">Name</label><br><input id="name" value="Shutters" size="24"></div>
+      <div><label for="tx">Transmitter</label><br><select id="tx"></select></div>
+    </div>
+    <p class="row chans">
+      <span class="muted">Channels:</span>
+      <label><input type="checkbox" value="1" checked> 1</label>
+      <label><input type="checkbox" value="2" checked> 2</label>
+      <label><input type="checkbox" value="3" checked> 3</label>
+      <label><input type="checkbox" value="4" checked> 4</label>
+    </p>
+    <button id="add">Add to Home Assistant</button>
+    <p id="addmsg" class="muted"></p>
+    <h2 style="margin-top:20px">Remotes already in Home Assistant</h2>
+    <p id="remotes" class="muted">…</p>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const api = async (path, body) => {
+  const r = await fetch("api/" + path, body === undefined ? {} :
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  return r.json();
+};
+let lastState = "", found = [];
+
+function showSdr(ok, msg) {
+  $("sdr").textContent = msg;
+  $("sdr").className = "pill " + (ok ? "ok" : "err");
+  $("rec").disabled = !ok;
+}
+
+function showFound(res) {
+  found = res ? res.remotes : [];
+  const tb = $("found").querySelector("tbody");
+  tb.innerHTML = "";
+  found.forEach((r, i) => {
+    const heard = r.heard.map(h => `ch ${h.channel} ${h.command} ×${h.presses}`).join(", ");
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td class="code"></td><td></td><td>${r.frequency_mhz.toFixed(3)} MHz</td><td><button class="flat">Use</button></td>`;
+    tr.children[0].textContent = r.code;
+    tr.children[1].textContent = heard;
+    tr.querySelector("button").onclick = () => useRemote(i);
+    tb.appendChild(tr);
+  });
+  $("found").hidden = !found.length;
+  if (found.length === 1) useRemote(0);
+}
+
+function useRemote(i) {
+  $("code").value = found[i].code;
+  checkCode();
+}
+
+async function poll() {
+  try {
+    const s = await api("status");
+    showSdr(s.sdr, s.sdr_msg);
+    const j = s.job, busy = j.state === "recording" || j.state === "decoding";
+    if (busy) $("rec").disabled = true;
+    $("prog").hidden = !busy;
+    $("prog").value = j.progress;
+    if (j.message) { $("jobmsg").textContent = j.message; $("jobmsg").className = j.state === "error" ? "err" : "muted"; }
+    if (j.state === "done" && lastState !== "done") showFound(j.result);
+    lastState = j.state;
+    if (!$("presets").children.length)
+      for (const [label, f] of Object.entries(s.presets)) {
+        const o = document.createElement("option"); o.value = f; o.label = label; $("presets").appendChild(o);
+      }
+  } catch (e) { /* page reload or add-on restart */ }
+  setTimeout(poll, lastState === "recording" || lastState === "decoding" ? 400 : 2000);
+}
+
+async function loadHa() {
+  const h = await api("ha");
+  const tx = $("tx"), keep = tx.value;
+  tx.innerHTML = "";
+  for (const t of h.transmitters) { const o = document.createElement("option"); o.value = t; o.textContent = "esphome." + t; tx.appendChild(o); }
+  if (keep) tx.value = keep;
+  if (h.error) { $("remotes").textContent = h.error; $("remotes").className = "err"; return; }
+  if (!h.transmitters.length) { $("addmsg").textContent = "No ESPHome node with the rf_send action is online."; $("addmsg").className = "err"; }
+  $("remotes").textContent = h.remotes.map(r => r.title).join(", ") || "None yet.";
+  $("remotes").className = "muted";
+}
+
+let checkTimer;
+async function checkCode() {
+  const v = $("code").value.trim();
+  if (!v) { $("codemsg").textContent = "Found above, or typed by hand."; $("codemsg").className = "muted"; return null; }
+  const r = await api("check_code", { code: v });
+  $("codemsg").textContent = r.ok ? "✔ valid code" : "✖ invalid code (28 hex digits after LT-)";
+  $("codemsg").className = r.ok ? "ok" : "err";
+  return r.ok ? r.code : null;
+}
+
+$("code").addEventListener("input", () => { clearTimeout(checkTimer); checkTimer = setTimeout(checkCode, 300); });
+$("reprobe").onclick = async () => { $("sdr").textContent = "Checking…"; const r = await api("probe", {}); showSdr(r.sdr, r.sdr_msg); };
+$("rec").onclick = async () => {
+  showFound(null);
+  const r = await api("record", { freq: $("freq").value.replace(",", "."), seconds: $("secs").value, gain: $("gain").value });
+  if (r.error) { $("jobmsg").textContent = r.error; $("jobmsg").className = "err"; }
+  lastState = "recording"; poll();
+};
+$("add").onclick = async () => {
+  const code = await checkCode();
+  const channels = [...document.querySelectorAll(".chans input:checked")].map(c => +c.value);
+  if (!code) { $("addmsg").textContent = "Enter a valid remote code first."; $("addmsg").className = "err"; return; }
+  $("add").disabled = true; $("addmsg").textContent = "Adding…"; $("addmsg").className = "muted";
+  const r = await api("add", { name: $("name").value, code, channels, transmitter: $("tx").value });
+  $("add").disabled = false;
+  $("addmsg").textContent = r.ok ? r.message + " Its shutters are under Settings > Devices." : r.error;
+  $("addmsg").className = r.ok ? "ok" : "err";
+  if (r.ok) loadHa();
+};
+
+poll();
+loadHa();
+</script>
+</body>
+</html>
