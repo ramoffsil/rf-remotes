@@ -1,0 +1,51 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add an RF remote",
+        "description": "Enter the remote code shown by RF Studio (LT-....). Each selected channel becomes a shutter entity.",
+        "data": {
+          "name": "Remote name",
+          "remote_code": "Remote code",
+          "transmitter": "ESPHome transmitter",
+          "channels": "Channels"
+        },
+        "data_description": {
+          "remote_code": "From RF Studio: LoraTap code generator > Copy remote code.",
+          "transmitter": "ESPHome node that declares the rf_send action."
+        }
+      }
+    },
+    "error": {
+      "invalid_code": "Invalid remote code (28 hex digits after LT-, check digits included).",
+      "no_channel": "Select at least one channel."
+    },
+    "abort": {
+      "no_transmitter": "No ESPHome node with an rf_send action was found. Add the rf_send action to the node YAML (see README), install it, then try again.",
+      "already_configured": "This remote is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Remote settings",
+        "description": "Remote code: {code}",
+        "data": {
+          "transmitter": "ESPHome transmitter",
+          "channels": "Channels",
+          "repeats": "Presses per command"
+        }
+      }
+    },
+    "error": {
+      "no_channel": "Select at least one channel."
+    }
+  },
+  "entity": {
+    "cover": {
+      "channel": {
+        "name": "Channel {channel}"
+      }
+    }
+  }
+}
