@@ -1,0 +1,62 @@
+# Example ESPHome node for RF Remotes: ESP32-S3 + RFM69HCW 868 MHz.
+# Copy it into ESPHome Builder (New device > Empty, then paste), adapt the
+# name and the pins, and install it once over USB.
+
+esphome:
+  name: rf-gateway
+  friendly_name: RF gateway
+
+esp32:
+  board: esp32-s3-devkitc-1
+  framework:
+    type: esp-idf
+
+logger:
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+ota:
+  - platform: esphome
+
+api:
+  encryption:
+    key: !secret api_encryption_key   # or let ESPHome Builder generate one
+  # The only thing RF Remotes needs: one generic "send these pulses" action.
+  # In Home Assistant it becomes esphome.rf_gateway_rf_send.
+  actions:
+    - action: rf_send
+      variables:
+        pulses: int[]
+      then:
+        - lambda: |-
+            id(rfm69)->send_raw(pulses, 1, 0);
+
+external_components:
+  - source: github://ramoffsil/rf-remotes
+    components: [rfm69_ook]
+
+# RFM69HCW wiring (change the GPIOs to match yours)
+#   RFM69   ESP32-S3
+#   SCK     GPIO12
+#   MISO    GPIO13
+#   MOSI    GPIO11
+#   NSS     GPIO14
+#   RESET   GPIO21
+#   DIO2    GPIO15   (data, driven by the ESP in continuous mode)
+#   3.3V / GND, and an 8.2 cm wire antenna for 868 MHz
+spi:
+  clk_pin: GPIO12
+  miso_pin: GPIO13
+  mosi_pin: GPIO11
+
+rfm69_ook:
+  id: rfm69
+  cs_pin: GPIO14
+  reset_pin: GPIO21
+  data_pin: GPIO15
+  # LoraTap 868 MHz remotes: 2-FSK, 868.36 MHz, deviation 20 kHz
+  frequency_hz: 868360000
+  modulation: fsk
+  fdev_hz: 20000
