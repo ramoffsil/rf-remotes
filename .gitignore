@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+pc/reglages.json
+pc/enregistrements/
+pc/rtl_433/*
+!pc/rtl_433/README.md
+*.cu8
